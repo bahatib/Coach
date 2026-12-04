@@ -96,7 +96,7 @@ def to_sarif(result: ScanResult) -> str:
                 "id": rid, "name": f.rule_id or f.scanner,
                 "shortDescription": {"text": f.title[:200] or rid},
                 "fullDescription": {"text": (f.message or f.title)[:1000]},
-                "helpUri": f.references[0] if f.references else "https://github.com/Rukundo-Bahati/Coach",
+                "helpUri": f.references[0] if f.references else "https://github.com/bahatib/Coach",
                 "help": {"text": (f.message or f.title)[:1000]},
                 "properties": {"tags": tags, "security-severity": SARIF_SCORE[f.severity], "category": f.category},
             }
@@ -118,7 +118,7 @@ def to_sarif(result: ScanResult) -> str:
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
         "runs": [{
             "tool": {"driver": {"name": TOOL_NAME, "version": __version__, "semanticVersion": __version__,
-                                "informationUri": "https://github.com/Rukundo-Bahati/Coach",
+                                "informationUri": "https://github.com/bahatib/Coach",
                                 "rules": list(rules.values())}},
             "results": results,
             "invocations": [{"executionSuccessful": not result.incomplete, "toolExecutionNotifications": [

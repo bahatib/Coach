@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Coach installer - Linux / macOS / WSL
-#   curl -fsSL https://raw.githubusercontent.com/Rukundo-Bahati/Coach/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/bahatib/Coach/main/install.sh | bash
 #   ./install.sh                      (from a local checkout)
 # Options (env): COACH_REF=<branch|tag>  COACH_SKIP_TOOLS=1  COACH_TOOLS="semgrep gitleaks"
 set -euo pipefail
 
-REPO_URL="${COACH_REPO:-https://github.com/Rukundo-Bahati/Coach.git}"
+REPO_URL="${COACH_REPO:-https://github.com/bahatib/Coach.git}"
 REF="${COACH_REF:-main}"
 c_ok=$'\e[32m'; c_warn=$'\e[33m'; c_err=$'\e[31m'; c_off=$'\e[0m'
 say()  { printf '%s\n' "$*"; }

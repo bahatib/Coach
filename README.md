@@ -24,13 +24,13 @@ could **not** run (it never shows a silent "all clear").
 **Linux / macOS / WSL (recommended)** — installs Coach and all scanners:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Rukundo-Bahati/Coach/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/bahatib/Coach/main/install.sh | bash
 ```
 
 **With pipx / uv / pip** (any OS, including Windows):
 
 ```bash
-pipx install "git+https://github.com/Rukundo-Bahati/Coach.git"
+pipx install "git+https://github.com/bahatib/Coach.git"
 coach setup        # downloads semgrep, gitleaks, osv-scanner, trivy, bandit, ruff (checksums verified)
 ```
 
@@ -117,7 +117,7 @@ jobs:
     permissions: { contents: read, security-events: write }
     steps:
       - uses: actions/checkout@v4
-      - uses: Rukundo-Bahati/Coach@main
+      - uses: bahatib/Coach@main
         with:
           fail-on: high          # break the build on high/critical
           # diff-only: auto      # on PRs only new issues in changed files (default)

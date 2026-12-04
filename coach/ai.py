@@ -66,7 +66,7 @@ def resolve_provider(cfg: Dict) -> Optional[Provider]:
 def _post(url: str, key: str, payload: Dict, timeout: int) -> Dict:
     req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST", headers={
         "Content-Type": "application/json", "Authorization": f"Bearer {key}",
-        "HTTP-Referer": "https://github.com/Rukundo-Bahati/Coach", "X-Title": "Coach"})
+        "HTTP-Referer": "https://github.com/bahatib/Coach", "X-Title": "Coach"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - fixed https URL
             return json.loads(resp.read())
