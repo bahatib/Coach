@@ -1,195 +1,139 @@
 # Coach
 
-<!-- Replace with an actual logo if available -->
+**One command to find security problems in your code** — vulnerable code (SAST), leaked secrets, vulnerable
+dependencies, Docker/Terraform/Kubernetes misconfigurations and code-quality issues — in one report, with
+optional AI fix suggestions.
 
-## A Comprehensive Code Security & Quality Analysis Tool
+📘 **[User guide (PDF)](Documentation.pdf)** — installation, usage, reports, configuration, CI and the web app, with screenshots.
 
-**Version:** 1.0.0  
-**Built with:** Python 3, Semgrep, Rich, and more
-![coach](https://github.com/user-attachments/assets/2406a377-2a81-470f-b693-5c229266352e)
+Coach runs proven open-source scanners for you, merges duplicate findings, and tells you clearly when a check
+could **not** run (it never shows a silent "all clear").
 
-
-Coach is an advanced, multi-language static analysis tool designed to identify security vulnerabilities, code quality issues, and dependency risks in your repositories. Whether you're a developer, security professional, or DevOps engineer, Coach empowers you to maintain secure and high-quality codebases with ease.
-
----
-
-## 🚀 Features
-
-✅ **Multi-Language Support**: Analyzes Python, JavaScript, Java, PHP, Ruby, Go, C/C++, and C# codebases.  
-✅ **Security Scanning**: Uses Semgrep to detect security vulnerabilities across languages.  
-✅ **Code Quality Checks**: Integrates tools like Pylint, ESLint, RuboCop, and more for in-depth quality analysis.  
-✅ **Dependency Auditing**: Identifies vulnerable dependencies using tools like Safety, npm audit, and OWASP Dependency-Check.  
-✅ **Customizable Configuration**: Fine-tune analysis via a JSON config file.  
-✅ **Parallel Execution**: Speeds up scans with multi-threading support.  
-✅ **Rich Reporting**: Generates detailed JSON and HTML reports with severity-based summaries.  
-✅ **AI-Powered Suggestions**: Optional fix suggestions powered by Terminal GPT (tgpt).  
+| Check | Tool | Languages / files |
+|---|---|---|
+| Vulnerable code (SAST) | Semgrep (+ Bandit, gosec, Brakeman) | 30+ languages |
+| Leaked secrets / API keys | Gitleaks | everything (optionally full git history) |
+| Vulnerable dependencies | OSV-Scanner (Trivy fallback) | npm, pnpm, yarn, pip, poetry, uv, Go, Cargo, Maven, Gradle, Composer, Bundler, NuGet, … |
+| Infrastructure as code | Trivy | Dockerfile, Kubernetes, Terraform, Helm, Compose |
+| Code quality | Ruff, ESLint (project config), cppcheck | Python, JS/TS, C/C++ |
 
 ---
 
-## 🛠 Installation
+## Install
 
-### **Prerequisites**
-- Python 3.6+
-- Git
-- Language-specific tools (e.g., Node.js for JavaScript, Maven for Java, etc.)
-- **Optional:** Terminal GPT (tgpt) for AI suggestions
+**Linux / macOS / WSL (recommended)** — installs Coach and all scanners:
 
-### **Quick Setup**
-
-Clone the repository:
 ```bash
-git clone https://github.com/Rukundo-Bahati/Coach.git
-cd Coach/coach
+curl -fsSL https://raw.githubusercontent.com/bahatib/Coach/main/install.sh | bash
 ```
 
-Create a virtual environment:
+**With pipx / uv / pip** (any OS, including Windows):
+
 ```bash
-python3 -m venv venv_new
-source venv_new/bin/activate
+pipx install "git+https://github.com/bahatib/Coach.git"
+coach setup        # downloads semgrep, gitleaks, osv-scanner, trivy, bandit, ruff (checksums verified)
 ```
 
-Install Python dependencies:
+**Docker** (nothing to install):
+
 ```bash
-pip3 install .
+docker build -t coach .
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" coach          # reports in ./coach-reports
+docker run --rm coach scan https://github.com/owner/repo -f console
 ```
-(*Note: Ensure `requirements.txt` includes rich, pyfiglet, gitpython, requests, etc.*)
 
-Check and install required tools:
+`coach doctor` shows what is installed. Scanners live in `~/.coach` and never touch your system Python.
+
+## Use
+
 ```bash
-python3 coach
+coach                                   # scan the current folder
+coach scan path/to/project
+coach scan https://github.com/owner/repo            # public repo (default branch)
+coach scan https://github.com/owner/repo -b develop
+coach scan https://github.com/owner/private --token $GITHUB_TOKEN   # or just export GITHUB_TOKEN
+coach https://github.com/owner/repo main            # Coach 1.x syntax still works
 ```
-Coach will check for missing dependencies and provide installation commands. Set `auto_install` to `true` in `config.json` for automatic setup (where supported).
 
----
+Useful options:
 
-## 📌 Usage
+| Option | What it does |
+|---|---|
+| `-f console,html,json,sarif,md,sbom` | report formats (files go to `-o DIR`, default `~/coach_reports/<repo>-<time>`) |
+| `--fail-on high` | exit code 1 if anything ≥ this severity is found (CI gate). `none` never fails |
+| `--min-severity medium` | hide low-severity noise |
+| `--diff origin/main` | only report issues in files you changed (great for pull requests) |
+| `--write-baseline .coach-baseline.json` / `--baseline …` | accept today's findings, report only new ones from now on |
+| `--only semgrep,gitleaks` / `--skip ruff` / `--no-quality` | choose scanners |
+| `--history` | also search the whole git history for secrets |
+| `--sbom` | write a CycloneDX SBOM (`coach-sbom.cdx.json`) |
+| `--ai` | add AI fix suggestions (see below) |
+| `--strict` | exit 2 if any scanner is missing or failed |
 
-### **Basic Command (Example)** 
-Analyze a repository by providing its URL and branch:
+Exit codes: `0` ok · `1` findings at/above `--fail-on` · `2` incomplete scan (`--strict`) · `3` error.
+
+## Configure a project
+
+`coach init` creates `.coach.toml` and `.coachignore` in your project:
+
+```toml
+[scan]
+fail_on = "high"
+min_severity = "low"
+formats = ["console", "html", "sarif"]
+skip = ["ruff"]
+
+[ignore]
+paths = ["tests/fixtures/**"]
+rules = ["bandit:B101", "CVE-2023-12345"]
+```
+
+Suppress one line with a comment: `# coach:ignore` (or `// coach:ignore`), or `# coach:ignore-next-line` on the
+line above. Settings are layered: defaults → `~/.coach/config.toml` → project `.coach.toml` → `COACH_*`
+environment variables → command-line flags.
+
+## AI fix suggestions
+
+Set **one** key and run with `--ai` (or answer "y" when asked):
+
 ```bash
-coach https://github.com/username/repo.git main
-```
-//Replace the github repo with the one you want to analyze
-### main branch is considered as default for all repositories. If it's not, you have to specify it.
- 
-### **Example Output**
-```
-  ____                 _     
- / ___|___   __ _  ___| |__  
-| |   / _ \ / _` |/ __| '_ \ 
-| |__| (_) | (_| | (__| | | |
- \____\___/ \__,_|\___|_| |_|
-                             
-
-Version 1.0.0
-A comprehensive code security & quality analysis tool
-
-[cyan]Cloning repository: https://github.com/username/repo.git (branch: main)[/cyan]
-[green]Repository cloned to: /tmp/coach/repo_123456[/green]
-[cyan]Running Semgrep analysis...[/cyan]
-[cyan]Running code quality analysis...[/cyan]
-[cyan]Running dependency analysis...[/cyan]
-[green]Total issues found: 5[/green]
-[bold red]Critical: 1[/bold red]
-[bold yellow]High: 2[/bold yellow]
-[bold blue]Medium: 1[/bold blue]
-[bold cyan]Low: 1[/bold cyan]
+export OPENROUTER_API_KEY=...   # free models available; Coach picks one and falls back automatically
+export DEEPSEEK_API_KEY=...     # or
+export OPENAI_API_KEY=...       # or any OpenAI-compatible server:
+export COACH_AI_API_KEY=... COACH_AI_BASE_URL=https://your-server/v1 COACH_AI_MODEL=model-name
 ```
 
-### **Generated Reports**
-- **JSON Report:** `~/coach_reports/report_<timestamp>.json`
-- **HTML Report:** `~/coach_reports/report_<timestamp>.html`
-- **AI Suggestions (Optional):** `~/coach_reports/suggestions_<timestamp>.html`
+Keys are read from the environment only. Secrets found in your code are **never** sent to the AI; set
+`[ai] send_code = false` to send no code at all. Without a key Coach falls back to `tgpt` if installed.
 
----
+## GitHub Actions
 
-## ⚙️ Configuration
-Coach uses a JSON configuration file located at `~/.coach/config.json`. Customize settings like:
-
-```json
-{
-    "general": {
-        "temp_dir": "/tmp/coach",
-        "threads": "4",
-        "timeout": "300",
-        "verbose": "false"
-    },
-    "analyzers": {
-        "python": "true",
-        "javascript": "true",
-        "semgrep": "true"
-    },
-    "dependencies": {
-        "check_deps": "true",
-        "auto_install": "false"
-    },
-    "tools": {
-        "pylint": "true",
-        "bandit": "true",
-        "eslint": "true"
-    }
-}
+```yaml
+name: Security
+on: [push, pull_request]
+jobs:
+  coach:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, security-events: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bahatib/Coach@main
+        with:
+          fail-on: high          # break the build on high/critical
+          # diff-only: auto      # on PRs only new issues in changed files (default)
 ```
 
-### **Customization Options**
-- **Enable/Disable Analyzers**: Set language or tool flags to `"true"` or `"false"`.
-- **Threads**: Adjust for performance (default: `4`).
-- **Auto-Install**: Set `"auto_install": "true"` to attempt automatic dependency installation.
+Results appear in the repo's **Security → Code scanning** tab, a summary is added to the job page, and the
+HTML/JSON reports are uploaded as an artifact.
 
----
+## Development
 
-## Logs
-Check logs at `~/.coach/coach.log`
+```bash
+python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
+pytest -q tests
+```
 
-## 🛡 Supported Tools
-
-| Language  | Security Tools         | Quality Tools                | Dependency Tools          |
-|-----------|------------------------|------------------------------|---------------------------|
-| **Python**  | Bandit, Semgrep        | Pylint                        | Safety                    |
-| **JavaScript** | Semgrep, Retire.js   | ESLint, JSHint                | npm audit                  |
-| **Java**   | SpotBugs, Semgrep      | PMD                          | OWASP Dependency-Check     |
-| **PHP**    | Semgrep                | PHP_CodeSniffer, PHPStan     | Composer audit             |
-| **Ruby**   | Brakeman, Semgrep      | RuboCop                      | Bundle audit               |
-| **Go**     | Gosec, Semgrep         | Golint                        | Nancy                      |
-| **C/C++**  | Semgrep                | Cppcheck, Clang-Analyzer     | -                          |
-| **C#**     | Semgrep                | SonarScanner                 | -                          |
-
----
-
-## 🤝 Contributing
-We welcome contributions! Here's how to get started:
-
-1. **Fork** the repository.
-2. Create a feature branch:
-   ```bash
-   git checkout -b feature-name
-   ```
-3. Commit your changes:
-   ```bash
-   git commit -m "Add feature"
-   ```
-4. Push to your branch:
-   ```bash
-   git push origin feature-name
-   ```
-5. Open a **Pull Request**.
-
-### **Ideas for Contribution**
-- Add support for new languages or tools.
-- Enhance report formatting or add new output formats.
-- Improve error handling and logging.
-
----
-
-## 📜 License
-This project is licensed under the **MIT License** - see the `LICENSE` file for details.
-
----
-
-## 🙌 Acknowledgments
-- Built with by **[Team Coach]**
-- Powered by open-source tools like Semgrep, Pylint, and Rich.
-- Special thanks to the **Terminal GPT** project for AI suggestion capabilities.
-
-🔒 **Happy coding, and stay secure with Coach!** 🚀
-
+Layout: `coach/scanners/` (one adapter per tool), `engine.py` (parallel run, dedupe, filters),
+`reports.py` (console/HTML/JSON/SARIF/Markdown), `ai.py`, `tools.py` (`coach setup`), `cli.py`.
+Adding a scanner = one class with `applies()` and `run()`; failures must raise `ScannerError` so they are
+reported, never swallowed.
