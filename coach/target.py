@@ -52,12 +52,22 @@ def repo_name(target: str) -> str:
     return re.sub(r"\.git$", "", name) or "repo"
 
 
-def _git(args: List[str], cwd: Optional[str] = None, timeout: int = 600, extra_config: Optional[List[str]] = None):
+def _git(args: List[str], cwd: Optional[str] = None, timeout: int = 600, extra_config: Optional[List[str]] = None,
+         isolated: bool = False):
+    """Run git safely. isolated=True ignores the machine's git config and credential helpers, so a service
+    scanning on behalf of others can never use the server's own git login."""
     cfg = ["-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never",
            "-c", "core.hooksPath=" + os.devnull, "-c", "advice.detachedHead=false"]
+    if isolated:
+        cfg += ["-c", "credential.helper=", "-c", "core.askPass="]
     for c in extra_config or []:
         cfg += ["-c", c]
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="echo", GCM_INTERACTIVE="never")
+    if isolated:
+        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        for k in ("GIT_ASKPASS", "SSH_ASKPASS"):
+            env.pop(k, None)
+        env["GIT_ASKPASS"] = "echo"
     return subprocess.run(["git", *cfg, *args], cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env,
                           stdin=subprocess.DEVNULL)
 
@@ -114,7 +124,10 @@ class Target:
 
 
 def resolve(target: str, branch: Optional[str] = None, token: Optional[str] = None, full_history: bool = False,
-            allow_http: bool = False, allowed_hosts: Optional[List[str]] = None, timeout: int = 900) -> Target:
+            allow_http: bool = False, allowed_hosts: Optional[List[str]] = None, timeout: int = 900,
+            ambient_auth: bool = True) -> Target:
+    """ambient_auth=False (web service): use only the given token - never env tokens, git config or
+    credential helpers of the machine running Coach."""
     target = target.strip()
     if not is_remote(target):
         root = Path(target).expanduser().resolve()
@@ -129,7 +142,8 @@ def resolve(target: str, branch: Optional[str] = None, token: Optional[str] = No
         return Target(target, root, root.name, ref=ref, remote=False, is_git=is_git)
 
     url = validate_url(target, allow_http=allow_http, allowed_hosts=allowed_hosts)
-    token = token or os.environ.get("COACH_GIT_TOKEN") or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if ambient_auth:
+        token = token or os.environ.get("COACH_GIT_TOKEN") or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     tmp = tempfile.mkdtemp(prefix="coach-")
     dest = os.path.join(tmp, "repo")
     args = ["clone", "--quiet", "--no-recurse-submodules", "--single-branch"]
@@ -139,7 +153,7 @@ def resolve(target: str, branch: Optional[str] = None, token: Optional[str] = No
     args += ["--", url, dest]
     extra = _auth_header(url, token) if token and url.startswith("http") else []
     try:
-        r = _git(args, timeout=timeout, extra_config=extra)
+        r = _git(args, timeout=timeout, extra_config=extra, isolated=not ambient_auth)
     except subprocess.TimeoutExpired:
         shutil.rmtree(tmp, ignore_errors=True)
         raise TargetError(f"cloning timed out after {timeout}s")

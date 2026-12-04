@@ -147,7 +147,7 @@ def scan(target: str, overrides: Optional[dict] = None, opts: Optional[ScanOptio
                 full_history=bool(opts.diff_base) or bool(pre.get("scan", "secrets_history")),
                 allow_http=bool(git_cfg.get("allow_http")),
                 allowed_hosts=opts.allowed_hosts or git_cfg.get("allowed_hosts") or None,
-                timeout=int(pre.get("scan", "timeout", 900)))
+                timeout=int(pre.get("scan", "timeout", 900)), ambient_auth=trusted)
     with t:
         cfg = Config.load(project_root=Path(t.root), cli=overrides,
                           project_allow=None if trusted else UNTRUSTED_PROJECT_KEYS)
