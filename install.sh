@@ -13,8 +13,8 @@ die()  { printf '%s%s%s\n' "$c_err" "$*" "$c_off" >&2; exit 1; }
 
 command -v git >/dev/null || die "git is required (sudo apt install git / brew install git)"
 PY="$(command -v python3 || command -v python || true)"
-[ -n "$PY" ] || die "Python 3.9+ is required (https://www.python.org/downloads/)"
-"$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' || die "Python 3.9+ is required"
+[ -n "$PY" ] || die "Python 3.10+ is required (https://www.python.org/downloads/)"
+"$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' || die "Python 3.10+ is required"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || echo .)"
 if [ -f "$SCRIPT_DIR/pyproject.toml" ]; then
