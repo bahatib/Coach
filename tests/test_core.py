@@ -277,3 +277,25 @@ def test_notes_reach_reports():
     assert "api/package.json has no lockfile" in reports.to_markdown(r)
     assert "api/package.json has no lockfile" in reports.to_html(r)
     assert "no lockfile" in reports.to_sarif(r) and r.to_dict()["notes"] == r.notes
+
+
+# ------------------------------------------------------------------ credentials isolation (web service)
+def test_untrusted_scans_never_use_machine_credentials(monkeypatch):
+    from coach import target as tgt
+    calls = []
+
+    def fake_git(args, cwd=None, timeout=600, extra_config=None, isolated=False):
+        calls.append({"args": args, "extra": extra_config or [], "isolated": isolated})
+        return subprocess.CompletedProcess(args, 128, "", "fatal: could not read Username: terminal prompts disabled")
+
+    monkeypatch.setattr(tgt, "_git", fake_git)
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_server_secret")
+    with pytest.raises(TargetError, match="private"):
+        tgt.resolve("https://github.com/a/private", ambient_auth=False)
+    assert calls[-1]["isolated"] is True and not any("Authorization" in c for c in calls[-1]["extra"])
+    with pytest.raises(TargetError):
+        tgt.resolve("https://github.com/a/private", ambient_auth=False, token="user_tok")
+    assert calls[-1]["isolated"] is True and any("Authorization" in c for c in calls[-1]["extra"])
+    with pytest.raises(TargetError):  # the CLI (trusted) may use the developer's own login
+        tgt.resolve("https://github.com/a/private")
+    assert calls[-1]["isolated"] is False and any("Authorization" in c for c in calls[-1]["extra"])
